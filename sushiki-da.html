@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数式打 — SuShiki-da</title>
+
+<!-- KaTeX (数式レンダリング) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg-top:#e7f3fb;
+    --bg-bot:#fdf8ee;
+    --card:#ffffff;
+    --ink:#33291f;
+    --ink-soft:#8a7d6c;
+    --line:#ece3d2;
+    --noren:#dc473b;
+    --noren-dark:#b5342b;
+    --wood:#e6c896;
+    --wood-dark:#cda063;
+    --wood-shadow:#a87f49;
+    --salmon:#f08a5d;
+    --tamago:#f3c33f;
+    --green:#3aa861;
+    --sky:#5bb6e0;
+    --muted:#b4a994;
+    --cur:#f6cf4d;
+    --ok:#2e9e57;
+    --bad:#e0503f;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;}
+  body{
+    font-family:"Zen Kaku Gothic New",system-ui,sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(130% 90% at 50% -20%, #d8ecfa 0%, var(--bg-top) 38%, var(--bg-bot) 100%);
+    min-height:100%;
+    display:flex;align-items:center;justify-content:center;
+    padding:18px;
+    overflow-x:hidden;
+  }
+  #app{width:min(960px,100%);position:relative;}
+
+  .screen{animation:fade .35s ease both;}
+  .hidden{display:none !important;}
+  @keyframes fade{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+
+  /* ---------- 暖簾ヘッダー ---------- */
+  .noren{
+    position:relative;margin:0 auto 8px;width:fit-content;
+    background:linear-gradient(180deg,#e7544a,var(--noren));
+    padding:14px 36px 20px;border-radius:10px 10px 4px 4px;
+    box-shadow:0 12px 26px rgba(220,71,59,.32), inset 0 2px 0 rgba(255,255,255,.3);
+  }
+  .noren::after{
+    content:"";position:absolute;left:8px;right:8px;bottom:-9px;height:14px;
+    background:repeating-linear-gradient(90deg,var(--noren) 0 13%,transparent 13% 16.6%);
+    border-radius:0 0 6px 6px;
+  }
+  .noren .title{
+    font-family:"Zen Maru Gothic",sans-serif;font-weight:900;
+    font-size:clamp(30px,6vw,52px);line-height:1;letter-spacing:.06em;
+    color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.14);
+    display:flex;align-items:baseline;gap:.35em;
+  }
+  .noren .title .romaji{
+    font-family:"DM Mono",monospace;font-weight:500;
+    font-size:clamp(12px,2.4vw,18px);letter-spacing:.18em;opacity:.92;
+  }
+  .tagline{
+    text-align:center;color:var(--ink-soft);margin:16px 0 26px;
+    font-size:15px;letter-spacing:.02em;line-height:1.7;
+  }
+  .tagline b{color:var(--noren);font-weight:700;}
+
+  /* ---------- カード ---------- */
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:18px;padding:26px;
+    box-shadow:0 14px 38px rgba(120,100,70,.16);
+  }
+  .how{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:24px;}
+  @media(max-width:620px){.how{grid-template-columns:1fr;}}
+  .how .step{
+    background:#fbf6ec;border-radius:12px;padding:14px 16px;
+    border:1px solid var(--line);
+  }
+  .how .num{
+    font-family:"DM Mono",monospace;color:var(--noren);font-weight:500;
+    font-size:13px;letter-spacing:.08em;
+  }
+  .how p{margin:6px 0 0;font-size:14px;line-height:1.55;color:var(--ink);}
+  .how code, .tagline code, .hint code{
+    font-family:"DM Mono",monospace;background:#f1ead9;
+    padding:1px 6px;border-radius:5px;color:#9a5a1e;font-size:13px;
+  }
+
+  .label{
+    font-family:"Zen Maru Gothic",sans-serif;font-weight:700;font-size:14px;
+    color:var(--ink-soft);letter-spacing:.08em;margin:0 0 10px;
+  }
+  .choices{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:24px;}
+  .choice{
+    flex:1 1 0;min-width:140px;cursor:pointer;text-align:left;
+    background:#fbf6ec;border:2px solid var(--line);
+    border-radius:14px;padding:14px 16px;color:var(--ink);
+    transition:border-color .15s, transform .1s, background .15s, box-shadow .15s;
+    font-family:inherit;
+  }
+  .choice:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(120,100,70,.14);}
+  .choice:focus-visible{outline:3px solid var(--sky);outline-offset:2px;}
+  .choice.sel{border-color:var(--noren);background:#fdeeec;}
+  .choice .ttl{font-family:"Zen Maru Gothic",sans-serif;font-weight:900;font-size:19px;color:var(--noren);}
+  .choice .sub{font-size:12.5px;color:var(--ink-soft);margin-top:4px;line-height:1.4;}
+
+  .btn{
+    font-family:"Zen Maru Gothic",sans-serif;font-weight:900;cursor:pointer;
+    border:none;border-radius:12px;padding:15px 26px;font-size:18px;letter-spacing:.05em;
+    background:linear-gradient(180deg,#e9594e,var(--noren));color:#fff;
+    box-shadow:0 7px 0 var(--noren-dark),0 12px 22px rgba(220,71,59,.34);
+    transition:transform .08s, box-shadow .08s;
+  }
+  .btn:active{transform:translateY(5px);box-shadow:0 2px 0 var(--noren-dark);}
+  .btn:focus-visible{outline:3px solid var(--sky);outline-offset:3px;}
+  .btn.ghost{
+    background:#fff;color:var(--noren);box-shadow:none;
+    border:2px solid var(--noren);padding:13px 22px;font-size:16px;
+  }
+  .btn.ghost:active{transform:none;}
+  .btn-row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;align-items:center;}
+
+  /* ---------- ゲーム画面 ---------- */
+  .hud{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
+  .stat{
+    background:var(--card);border:1px solid var(--line);
+    border-radius:12px;padding:8px 14px;min-width:84px;text-align:center;
+    box-shadow:0 4px 12px rgba(120,100,70,.08);
+  }
+  .stat .k{font-size:11px;color:var(--ink-soft);letter-spacing:.1em;}
+  .stat .v{font-family:"Zen Maru Gothic",sans-serif;font-weight:900;font-size:22px;line-height:1.1;color:var(--ink);}
+  .stat .v small{font-size:13px;font-weight:700;opacity:.7;}
+  #yen{color:var(--noren);}
+  #combo{color:#d99a16;}
+  .spacer{flex:1;}
+  .iconbtn{
+    background:var(--card);border:1px solid var(--line);color:var(--ink);
+    width:42px;height:42px;border-radius:10px;cursor:pointer;font-size:18px;
+    box-shadow:0 4px 12px rgba(120,100,70,.08);
+  }
+  .iconbtn:hover{background:#fbf6ec;}
+
+  .timebar-wrap{height:12px;border-radius:7px;background:#eadfca;overflow:hidden;margin-bottom:16px;border:1px solid var(--line);}
+  #timebar{height:100%;width:100%;background:linear-gradient(90deg,var(--green),var(--tamago) 65%,var(--noren));transition:width .12s linear;}
+
+  /* レーン */
+  .lane-wrap{position:relative;height:152px;margin-bottom:18px;}
+  .lane{
+    position:absolute;inset:24px 0 0;border-radius:16px;overflow:hidden;
+    background:linear-gradient(180deg,var(--wood) 0%,var(--wood-dark) 100%);
+    border:1px solid var(--wood-shadow);
+    box-shadow:inset 0 6px 14px rgba(120,80,30,.22), 0 10px 22px rgba(150,120,70,.25);
+  }
+  .lane .track{
+    position:absolute;left:0;top:0;height:100%;width:200%;
+    background:repeating-linear-gradient(90deg,
+      rgba(255,255,255,.14) 0 36px, rgba(120,80,30,.07) 36px 72px);
+    animation:roll 1.9s linear infinite;
+  }
+  @keyframes roll{from{transform:translateX(0);}to{transform:translateX(-72px);}}
+  .lane .edge{position:absolute;top:0;bottom:0;width:48px;z-index:4;pointer-events:none;}
+  .lane .edge.l{left:0;background:linear-gradient(90deg,rgba(253,248,238,.92),transparent);}
+  .lane .edge.r{right:0;background:linear-gradient(270deg,rgba(253,248,238,.92),transparent);}
+
+  .mouth{
+    position:absolute;left:-4px;bottom:-2px;z-index:5;font-size:40px;
+    filter:drop-shadow(0 3px 4px rgba(0,0,0,.25));transform-origin:bottom center;
+  }
+  .mouth.chomp{animation:chomp .3s ease;}
+  @keyframes chomp{0%{transform:scale(1);}40%{transform:scale(1.35) rotate(-8deg);}100%{transform:scale(1);}}
+
+  .plate{
+    position:absolute;bottom:6px;left:0;width:132px;
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    will-change:transform;
+  }
+  .plate .dish{
+    width:104px;height:30px;border-radius:50%;
+    background:radial-gradient(60% 80% at 50% 30%,#fff 0%,#f3ecdd 55%,#dccdb2 100%);
+    box-shadow:0 5px 0 #b6a586, 0 8px 12px rgba(120,90,40,.35);
+  }
+  .plate .neta-math{
+    max-width:160px;display:flex;align-items:center;justify-content:center;
+    padding:4px 10px;min-height:30px;white-space:nowrap;overflow:hidden;
+    background:linear-gradient(180deg,#ffffff,#fbf4e6);
+    border:1px solid #efe3cb;border-radius:10px;
+    box-shadow:0 3px 8px rgba(120,90,40,.26);
+  }
+  .plate .neta-math .fit{transform-origin:center;display:inline-block;line-height:1;color:#2a2118;}
+  .plate .neta-math .katex{color:#2a2118;font-size:1.02em;}
+  .plate .neta-math .fallback{font-family:"DM Mono",monospace;font-size:12px;color:#6a5f4d;}
+  .plate .plate-label{
+    font-size:11px;color:#5a4a32;font-weight:700;
+    background:rgba(255,255,255,.95);padding:2px 9px;border-radius:20px;
+    white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis;
+    box-shadow:0 2px 5px rgba(120,90,40,.25);border:1px solid #efe6d4;
+  }
+  .plate.active .dish{box-shadow:0 0 0 3px var(--tamago), 0 5px 0 #b6a586, 0 9px 14px rgba(120,90,40,.4);}
+  .plate.active .neta-math{border-color:var(--tamago);box-shadow:0 0 0 2px var(--tamago),0 4px 9px rgba(120,90,40,.3);animation:bob 1s ease-in-out infinite;}
+  @keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(-3px);}}
+  .plate.eaten{animation:eat .5s ease forwards;}
+  @keyframes eat{to{transform:translateX(-40px) scale(.2);opacity:0;}}
+  .plate.missed{animation:drop .5s ease forwards;}
+  @keyframes drop{to{transform:translateY(60px) rotate(-25deg);opacity:0;}}
+
+  .pop{
+    position:absolute;left:18px;bottom:74px;z-index:6;
+    font-family:"Zen Maru Gothic",sans-serif;font-weight:900;font-size:22px;
+    pointer-events:none;animation:pop .7s ease forwards;text-shadow:0 1px 2px rgba(255,255,255,.7);
+  }
+  .pop.good{color:#e07a1e;}
+  .pop.bad{color:var(--bad);}
+  @keyframes pop{0%{opacity:0;transform:translateY(8px) scale(.7);}25%{opacity:1;transform:translateY(-6px) scale(1.1);}100%{opacity:0;transform:translateY(-30px) scale(1);}}
+
+  /* 入力パネル */
+  .panel{
+    background:var(--card);border:1px solid var(--line);border-radius:18px;
+    padding:20px 22px;box-shadow:0 14px 38px rgba(120,100,70,.16);min-height:160px;
+  }
+  .panel .pname{
+    font-family:"Zen Maru Gothic",sans-serif;font-weight:700;color:var(--ink);
+    font-size:15px;letter-spacing:.04em;margin-bottom:10px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .panel .pname .tag{
+    font-family:"DM Mono",monospace;font-size:11px;font-weight:500;letter-spacing:.08em;
+    color:#fff;background:var(--salmon);padding:2px 8px;border-radius:6px;
+  }
+  #formula{
+    text-align:center;color:var(--ink);font-size:clamp(20px,4.4vw,30px);
+    margin:6px 0 18px;min-height:42px;
+  }
+  #formula .katex{color:var(--ink);}
+  #formula .fallback{font-family:"DM Mono",monospace;font-size:20px;color:#6a5f4d;}
+
+  .target{
+    font-family:"DM Mono",monospace;font-size:clamp(16px,3.6vw,22px);
+    text-align:center;line-height:1.7;word-break:break-all;
+    background:#fbf6ec;border-radius:12px;padding:14px 16px;border:1px solid var(--line);
+  }
+  .target .c{color:#bbae97;transition:color .05s;}
+  .target .c.done{color:var(--ok);}
+  .target .c.cur{color:var(--ink);background:var(--cur);border-radius:3px;box-shadow:0 0 0 2px var(--cur);}
+  .target .c.ghost{color:#d6cbb0;}
+  .target .c.ghost.done{color:#aacdaa;}
+  .target.shake{animation:shake .16s;}
+  @keyframes shake{25%{transform:translateX(-4px);}75%{transform:translateX(4px);}}
+  .target .sp{white-space:pre;}
+
+  .hint{text-align:center;color:var(--ink-soft);font-size:12.5px;margin-top:12px;}
+
+  /* ---------- おしながき（数式一覧） ---------- */
+  .menu-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;}
+  .menu-head h2{font-family:"Zen Maru Gothic",sans-serif;font-weight:900;font-size:24px;margin:0;color:var(--ink);}
+  .menu-sub{color:var(--ink-soft);font-size:13px;margin:0 0 18px;}
+  .menu-scroll{max-height:62vh;overflow-y:auto;padding-right:6px;}
+  .menu-group{margin-bottom:18px;}
+  .menu-group h3{
+    font-family:"Zen Maru Gothic",sans-serif;font-weight:700;font-size:14px;letter-spacing:.06em;
+    color:var(--noren);margin:0 0 10px;padding-bottom:6px;border-bottom:2px solid var(--line);
+    display:flex;align-items:center;gap:8px;
+  }
+  .menu-group h3 .cnt{font-family:"DM Mono",monospace;font-size:12px;color:var(--ink-soft);font-weight:500;}
+  .mrow{
+    display:flex;align-items:center;gap:14px;padding:9px 4px;border-bottom:1px dashed var(--line);
+    flex-wrap:wrap;
+  }
+  .mrow .mformula{flex:0 0 auto;min-width:120px;color:var(--ink);font-size:18px;}
+  .mrow .minfo{flex:1 1 200px;min-width:160px;}
+  .mrow .mname{font-weight:700;font-size:14px;color:var(--ink);}
+  .mrow .msrc{font-family:"DM Mono",monospace;font-size:12.5px;color:#9a5a1e;background:#f7f0e2;
+    padding:2px 7px;border-radius:5px;display:inline-block;margin-top:3px;word-break:break-all;}
+
+  /* ---------- 結果 ---------- */
+  .bill{
+    background:#fff;color:var(--ink);border-radius:14px;
+    padding:24px 26px;box-shadow:0 16px 40px rgba(120,100,70,.2);
+    border:1px solid var(--line);position:relative;
+  }
+  .bill::before,.bill::after{
+    content:"";position:absolute;left:0;right:0;height:12px;
+    background:radial-gradient(circle at 8px 0,transparent 8px,#fff 8px) repeat-x;
+    background-size:16px 12px;
+  }
+  .bill::before{top:-11px;transform:rotate(180deg);}
+  .bill::after{bottom:-11px;}
+  .bill h2{font-family:"Zen Maru Gothic",sans-serif;font-weight:900;text-align:center;margin:0 0 4px;font-size:26px;letter-spacing:.1em;}
+  .bill .verdict{text-align:center;font-weight:700;font-size:17px;margin-bottom:18px;}
+  .bill .verdict.win{color:var(--green);}
+  .bill .verdict.lose{color:var(--noren);}
+  .bill .rows{border-top:2px dashed var(--line);border-bottom:2px dashed var(--line);padding:6px 0;margin-bottom:14px;}
+  .bill .r{display:flex;justify-content:space-between;align-items:baseline;padding:7px 2px;font-size:15px;}
+  .bill .r .rk{color:var(--ink-soft);}
+  .bill .r .rv{font-family:"DM Mono",monospace;font-weight:500;font-size:18px;color:var(--ink);}
+  .bill .total{display:flex;justify-content:space-between;align-items:baseline;font-size:18px;font-weight:700;padding:4px 2px 16px;}
+  .bill .total .rv{font-family:"Zen Maru Gothic",sans-serif;font-weight:900;font-size:30px;}
+  .bill .total .rv.win{color:var(--green);}
+  .bill .total .rv.lose{color:var(--noren);}
+
+  .credit{text-align:center;color:var(--ink-soft);font-size:11.5px;margin-top:20px;line-height:1.6;}
+
+  @media (prefers-reduced-motion: reduce){
+    .lane .track{animation:none;}
+    .plate.active .neta-math{animation:none;}
+    .screen{animation:none;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== タイトル ===== -->
+  <section id="screen-title" class="screen">
+    <div class="noren"><div class="title">数式打<span class="romaji">SuShiki-da</span></div></div>
+    <p class="tagline">流れる皿の数式を、お皿が消える前に<b>LaTeX</b>で打ち切れ。<br>有名公式・物理・生化学の式で、理系の腕試し。</p>
+
+    <div class="card">
+      <div class="how">
+        <div class="step"><div class="num">01 / にぎり</div><p>皿が右から流れてきます。皿の上の数式が「ネタ」です。</p></div>
+        <div class="step"><div class="num">02 / 打つ</div><p>下に出るLaTeXソースをそのまま入力。例: <code>E=mc^2</code></p></div>
+        <div class="step"><div class="num">03 / 食べる</div><p>打ち切れば完食＝お会計に加算。左端に消えると食べ損ね。</p></div>
+      </div>
+
+      <p class="label">コースを選ぶ</p>
+      <div class="choices" id="diffChoices">
+        <button class="choice" data-diff="easy"><div class="ttl">並</div><div class="sub">短め中心・ゆったり流れる。入門コース。</div></button>
+        <button class="choice sel" data-diff="normal"><div class="ttl">上</div><div class="sub">全ての式・標準速度。バランス型。</div></button>
+        <button class="choice" data-diff="hard"><div class="ttl">特上</div><div class="sub">長い式中心・少し速め。早打ち修行。</div></button>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" id="startBtn">いらっしゃい！はじめる</button>
+        <button class="btn ghost" id="menuBtn">おしながき（数式一覧）</button>
+      </div>
+      <p class="hint" style="margin-top:16px">※ 物理キーボード推奨。<code>{</code> <code>(</code> <code>[</code> を打つと閉じ括弧は自動補完されるので、中身だけ打てばOK。打ち間違いは進みません（正しいキーで前進）。</p>
+    </div>
+  </section>
+
+  <!-- ===== おしながき ===== -->
+  <section id="screen-menu" class="screen hidden">
+    <div class="noren" style="margin-bottom:18px"><div class="title" style="font-size:34px">おしながき<span class="romaji">MENU</span></div></div>
+    <div class="card">
+      <div class="menu-head">
+        <h2>本日の数式</h2>
+        <button class="btn ghost" id="menuCloseBtn" style="padding:9px 18px;font-size:15px">戻る</button>
+      </div>
+      <p class="menu-sub">全<span id="menuCount">0</span>種。表示はKaTeX、右側がそのまま打つLaTeXソースです。</p>
+      <div class="menu-scroll" id="menuList"></div>
+    </div>
+  </section>
+
+  <!-- ===== ゲーム ===== -->
+  <section id="screen-game" class="screen hidden">
+    <div class="hud">
+      <div class="stat"><div class="k">のこり</div><div class="v"><span id="timeNum">90</span><small>秒</small></div></div>
+      <div class="stat"><div class="k">お会計</div><div class="v">¥<span id="yen">0</span></div></div>
+      <div class="stat"><div class="k">完食</div><div class="v"><span id="eaten">0</span><small>皿</small></div></div>
+      <div class="stat"><div class="k">コンボ</div><div class="v" id="combo">0</div></div>
+      <div class="spacer"></div>
+      <button class="iconbtn" id="soundBtn" title="音 ON/OFF" aria-label="音の切り替え">🔈</button>
+      <button class="btn ghost" id="quitBtn" style="padding:9px 16px;font-size:14px">やめる</button>
+    </div>
+
+    <div class="timebar-wrap"><div id="timebar"></div></div>
+
+    <div class="lane-wrap">
+      <div class="lane">
+        <div class="track"></div>
+        <div class="edge l"></div>
+        <div class="edge r"></div>
+        <div id="plates"></div>
+      </div>
+      <div class="mouth" id="mouth">😋</div>
+      <div id="popLayer"></div>
+    </div>
+
+    <div class="panel">
+      <div class="pname"><span class="tag" id="ptag">FORMULA</span><span id="pname">—</span></div>
+      <div id="formula"></div>
+      <div class="target" id="target"></div>
+      <div class="hint" id="gameHint">皿が流れてきます…</div>
+    </div>
+  </section>
+
+  <!-- ===== 結果 ===== -->
+  <section id="screen-result" class="screen hidden">
+    <div class="noren" style="margin-bottom:18px"><div class="title" style="font-size:34px">お会計<span class="romaji">OKAIKEI</span></div></div>
+    <div class="bill">
+      <h2 id="rankTitle">ごちそうさま</h2>
+      <div class="verdict" id="verdict"></div>
+      <div class="rows">
+        <div class="r"><span class="rk">食べた皿</span><span class="rv"><span id="rEaten">0</span> 皿</span></div>
+        <div class="r"><span class="rk">食べ損ね</span><span class="rv"><span id="rMiss">0</span> 皿</span></div>
+        <div class="r"><span class="rk">正確率</span><span class="rv"><span id="rAcc">0</span> %</span></div>
+        <div class="r"><span class="rk">最大コンボ</span><span class="rv"><span id="rCombo">0</span></span></div>
+        <div class="r"><span class="rk">コース料金</span><span class="rv">− ¥<span id="rPrice">0</span></span></div>
+      </div>
+      <div class="total"><span>もうけ（皿の合計 − 料金）</span><span class="rv" id="rNet">¥0</span></div>
+      <div class="btn-row">
+        <button class="btn" id="againBtn">もう一皿いく</button>
+        <button class="btn ghost" id="titleBtn">コース選びへ</button>
+      </div>
+    </div>
+    <p class="credit">回転寿司タイピング「寿司打」へのオマージュ作品です。<br>数式は KaTeX で表示。ネット接続があると数式が綺麗に組まれます。</p>
+  </section>
+
+</div>
+
+<script>
+"use strict";
+(function(){
+  /* ====================== 数式データ ======================
+   * level: 1=短い / 2=中 / 3=長い,  yen: 皿の価値
+   * latex はそのまま打つ文字列（＝KaTeX のソース）
+   * tag: PHYS=物理 / MATH=数学 / CHEM=化学 / BIO=生化学
+   */
+  const FORMULAS = [
+    {name:"質量とエネルギーの等価性", tag:"PHYS", latex:"E=mc^2", level:1, yen:100},
+    {name:"運動方程式（ニュートン）", tag:"PHYS", latex:"F=ma", level:1, yen:100},
+    {name:"理想気体の状態方程式", tag:"CHEM", latex:"PV=nRT", level:1, yen:100},
+    {name:"ピタゴラスの定理", tag:"MATH", latex:"a^2+b^2=c^2", level:1, yen:100},
+    {name:"プランクの関係式", tag:"PHYS", latex:"E=h\\nu", level:1, yen:100},
+    {name:"ボルツマンの原理", tag:"PHYS", latex:"S=k\\ln W", level:1, yen:120},
+    {name:"pH の定義", tag:"CHEM", latex:"pH=-\\log[H^+]", level:1, yen:120},
+    {name:"波の基本式", tag:"PHYS", latex:"c=\\lambda\\nu", level:1, yen:100},
+    {name:"運動量", tag:"PHYS", latex:"p=mv", level:1, yen:100},
+    {name:"オームの法則", tag:"PHYS", latex:"V=IR", level:1, yen:100},
+    {name:"熱量", tag:"PHYS", latex:"Q=mc\\Delta T", level:1, yen:120},
+
+    {name:"オイラーの等式", tag:"MATH", latex:"e^{i\\pi}+1=0", level:2, yen:160},
+    {name:"オイラーの公式", tag:"MATH", latex:"e^{i\\theta}=\\cos\\theta+i\\sin\\theta", level:2, yen:180},
+    {name:"ド・ブロイ波長", tag:"PHYS", latex:"\\lambda=\\frac{h}{p}", level:2, yen:160},
+    {name:"万有引力の法則", tag:"PHYS", latex:"F=G\\frac{m_1m_2}{r^2}", level:2, yen:180},
+    {name:"クーロンの法則", tag:"PHYS", latex:"F=k\\frac{q_1q_2}{r^2}", level:2, yen:180},
+    {name:"ギブズの自由エネルギー", tag:"CHEM", latex:"\\Delta G=\\Delta H-T\\Delta S", level:2, yen:180},
+    {name:"アレニウスの式", tag:"CHEM", latex:"k=Ae^{-\\frac{E_a}{RT}}", level:2, yen:190},
+    {name:"ミカエリス・メンテン式", tag:"BIO", latex:"v=\\frac{V_{max}[S]}{K_m+[S]}", level:2, yen:200},
+    {name:"二次方程式の解の公式", tag:"MATH", latex:"x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}", level:2, yen:200},
+    {name:"三角関数の恒等式", tag:"MATH", latex:"\\sin^2\\theta+\\cos^2\\theta=1", level:2, yen:170},
+    {name:"不確定性原理", tag:"PHYS", latex:"\\Delta x\\Delta p\\geq\\frac{\\hbar}{2}", level:2, yen:190},
+    {name:"ローレンツ因子", tag:"PHYS", latex:"\\gamma=\\frac{1}{\\sqrt{1-\\frac{v^2}{c^2}}}", level:2, yen:200},
+    {name:"等比級数の和", tag:"MATH", latex:"\\sum_{n=0}^{\\infty}ar^n=\\frac{a}{1-r}", level:2, yen:190},
+
+    {name:"シュレディンガー方程式", tag:"PHYS", latex:"i\\hbar\\frac{\\partial\\psi}{\\partial t}=\\hat{H}\\psi", level:3, yen:230},
+    {name:"正規分布の確率密度", tag:"MATH", latex:"f(x)=\\frac{1}{\\sqrt{2\\pi\\sigma^2}}e^{-\\frac{(x-\\mu)^2}{2\\sigma^2}}", level:3, yen:280},
+    {name:"ガウスの法則（電場）", tag:"PHYS", latex:"\\nabla\\cdot\\mathbf{E}=\\frac{\\rho}{\\varepsilon_0}", level:3, yen:240},
+    {name:"微分の定義", tag:"MATH", latex:"f'(x)=\\lim_{h\\to0}\\frac{f(x+h)-f(x)}{h}", level:3, yen:250},
+    {name:"微積分学の基本定理", tag:"MATH", latex:"\\int_a^b f(x)\\,dx=F(b)-F(a)", level:3, yen:250},
+    {name:"指数関数のテイラー展開", tag:"MATH", latex:"e^x=\\sum_{n=0}^{\\infty}\\frac{x^n}{n!}", level:3, yen:230},
+    {name:"ローレンツ力", tag:"PHYS", latex:"\\mathbf{F}=q(\\mathbf{E}+\\mathbf{v}\\times\\mathbf{B})", level:3, yen:240},
+    {name:"アンペールの法則", tag:"PHYS", latex:"\\oint\\mathbf{B}\\cdot d\\mathbf{l}=\\mu_0 I", level:3, yen:240},
+    {name:"ネルンストの式", tag:"CHEM", latex:"E=E^0-\\frac{RT}{nF}\\ln Q", level:3, yen:240},
+    {name:"アインシュタイン方程式", tag:"PHYS", latex:"R_{\\mu\\nu}-\\frac{1}{2}Rg_{\\mu\\nu}+\\Lambda g_{\\mu\\nu}=\\frac{8\\pi G}{c^4}T_{\\mu\\nu}", level:3, yen:320},
+    {name:"FLRW計量", tag:"PHYS", latex:"ds^2=-c^2dt^2+a^2(t)\\left(\\frac{dr^2}{1-kr^2}+r^2d\\Omega^2\\right)", level:3, yen:320},
+  ];
+
+  const TAG_JP = {PHYS:"物理", MATH:"数学", CHEM:"化学", BIO:"生化学"};
+  const TAG_ORDER = ["PHYS","MATH","CHEM","BIO"];
+
+  // 流れを全体的にゆっくりめに調整
+  const DIFF = {
+    easy:   {label:"並",   cross:20000, interval:8500, time:90, price:1200, pool:f=>f.level<=2},
+    normal: {label:"上",   cross:16500, interval:7000, time:90, price:1500, pool:f=>true},
+    hard:   {label:"特上", cross:13000, interval:5500, time:90, price:1800, pool:f=>f.level>=2},
+  };
+
+  const $ = id => document.getElementById(id);
+  const screens = {title:$("screen-title"), menu:$("screen-menu"), game:$("screen-game"), result:$("screen-result")};
+  const platesEl = $("plates"), laneEl = document.querySelector(".lane");
+  const targetEl = $("target"), formulaEl = $("formula"), pnameEl = $("pname"), ptagEl = $("ptag");
+  const popLayer = $("popLayer"), mouthEl = $("mouth"), gameHint = $("gameHint");
+
+  let diff = "normal";
+  let soundOn = true;
+  let state = "title";
+  let plates = [];
+  let queue = [];
+  let plateId = 0;
+  let laneW = 800, PLATE_W = 132;
+  let speed = 0, interval = 0, spawnAccum = 0, timeLeftMs = 0;
+  let lastTs = 0, rafId = 0;
+  let activeId = null, spanEls = [];
+  let stats = {eaten:0, missed:0, correct:0, wrong:0, yen:0, combo:0, maxCombo:0};
+  let menuBuilt = false;
+
+  function show(name){
+    for(const k in screens) screens[k].classList.toggle("hidden", k!==name);
+    state = name;
+  }
+
+  // ---------- 数式キュー ----------
+  function buildQueue(){ queue = shuffle(FORMULAS.filter(DIFF[diff].pool).slice()); }
+  function nextFormula(){ if(queue.length===0) buildQueue(); return queue.pop(); }
+  function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+
+  // ---------- レーン寸法 ----------
+  function measure(){
+    laneW = laneEl.clientWidth || 800;
+    const d = DIFF[diff];
+    speed = (laneW + PLATE_W) / d.cross;
+    interval = d.interval;
+  }
+  window.addEventListener("resize", ()=>{ if(state==="game") measure(); });
+
+  // ---------- 数式描画ヘルパー ----------
+  function renderMath(el, latex, display){
+    if(!el) return;
+    el.innerHTML = "";
+    if(window.katex){
+      try{ window.katex.render(latex, el, {throwOnError:false, displayMode:!!display}); return; }
+      catch(e){ /* fall through */ }
+    }
+    const fb=document.createElement("span"); fb.className="fallback"; fb.textContent=latex;
+    el.appendChild(fb);
+  }
+  function fitToWidth(el, maxW){
+    if(!el) return;
+    el.style.transform = "";
+    const w = el.getBoundingClientRect().width;
+    if(w > maxW) el.style.transform = "scale("+(maxW/w).toFixed(3)+")";
+  }
+
+  // ---------- 皿 ----------
+  function spawnPlate(initialX){
+    const f = nextFormula();
+    const el = document.createElement("div");
+    el.className = "plate";
+    el.innerHTML = '<div class="neta-math"><span class="fit"></span></div><div class="dish"></div><div class="plate-label"></div>';
+    el.querySelector(".plate-label").textContent = f.name;
+    renderMath(el.querySelector(".fit"), f.latex, false);
+    platesEl.appendChild(el);
+    fitToWidth(el.querySelector(".fit"), 140);
+    const p = {id:++plateId, f, x:initialX, typed:0, state:"pending", el, ghost:[]};
+    const s=f.latex;
+    for(let i=0;i<s.length;i++) p.ghost[i]=(s[i]==="}"||s[i]===")"||s[i]==="]");
+    while(p.typed<s.length && p.ghost[p.typed]) p.typed++;
+    el.style.transform = "translateX("+initialX+"px)";
+    plates.push(p);
+  }
+  function getActive(){ for(const p of plates) if(p.state==="pending") return p; return null; }
+  function skipGhosts(p){ const s=p.f.latex; while(p.typed<s.length && p.ghost[p.typed]) p.typed++; }
+
+  // ---------- ループ ----------
+  function loop(ts){
+    if(state!=="game") return;
+    const dt = Math.min(ts - lastTs, 60);
+    lastTs = ts;
+
+    timeLeftMs -= dt;
+    if(timeLeftMs <= 0){ timeLeftMs = 0; updateHud(); endGame(); return; }
+
+    spawnAccum += dt;
+    while(spawnAccum >= interval){ spawnAccum -= interval; spawnPlate(laneW); }
+
+    for(const p of plates){
+      if(p.state!=="pending") continue;
+      p.x -= speed * dt;
+      p.el.style.transform = "translateX("+p.x+"px)";
+      if(p.x < -PLATE_W) missPlate(p);
+    }
+
+    refreshActive();
+    updateHud();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function refreshActive(){
+    const a = getActive();
+    const id = a ? a.id : null;
+    if(id !== activeId){
+      activeId = id;
+      plates.forEach(p=>p.el.classList.remove("active"));
+      if(a){ a.el.classList.add("active"); renderPanel(a); }
+      else{
+        formulaEl.innerHTML=""; targetEl.innerHTML="";
+        pnameEl.textContent="—"; ptagEl.textContent="FORMULA";
+        gameHint.textContent="次の皿を待っています…";
+      }
+    }
+    if(a) updateSpans(a);
+  }
+
+  function renderPanel(p){
+    pnameEl.textContent = p.f.name;
+    ptagEl.textContent = TAG_JP[p.f.tag] || p.f.tag;
+    gameHint.textContent = "下のソースを打って完食！閉じ括弧 } ) ] は自動補完。";
+    renderMath(formulaEl, p.f.latex, true);
+    targetEl.innerHTML = ""; spanEls = [];
+    const s = p.f.latex;
+    for(let i=0;i<s.length;i++){
+      const sp=document.createElement("span"); sp.className="c";
+      if(s[i]===" ") sp.classList.add("sp");
+      if(p.ghost[i]) sp.classList.add("ghost");
+      sp.textContent=s[i]; targetEl.appendChild(sp); spanEls.push(sp);
+    }
+    updateSpans(p);
+  }
+  function updateSpans(p){
+    for(let i=0;i<spanEls.length;i++){
+      const c=spanEls[i]; c.classList.remove("done","cur");
+      if(i<p.typed) c.classList.add("done");
+      else if(i===p.typed && !p.ghost[i]) c.classList.add("cur");
+    }
+  }
+
+  // ---------- 入力 ----------
+  function onKey(e){
+    if(state!=="game") return;
+    if(e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if(k==="Backspace"){
+      e.preventDefault(); const a=getActive();
+      if(a&&a.typed>0){ a.typed--; while(a.typed>0 && a.ghost[a.typed]) a.typed--; updateSpans(a); }
+      return;
+    }
+    if(k.length!==1) return;
+    e.preventDefault();
+    const a=getActive(); if(!a) return;
+    const t=a.f.latex;
+    if(k === t[a.typed]){
+      a.typed++; stats.correct++; blip(620+a.typed*8,0.03,0.05);
+      skipGhosts(a);            // 閉じ括弧（補完済み）を自動でスキップ
+      updateSpans(a);
+      if(a.typed>=t.length) eatPlate(a);
+      return;
+    }
+    // 閉じ括弧は自動補完済み。打っても無視（ペナルティなし）
+    if(k==="}"||k===")"||k==="]") return;
+    stats.wrong++;
+    targetEl.classList.remove("shake"); void targetEl.offsetWidth; targetEl.classList.add("shake");
+    buzz();
+  }
+
+  // ---------- 完食 / 食べ損ね ----------
+  function eatPlate(p){
+    p.state="eaten";
+    const bonus=Math.min(stats.combo*5,60);
+    const gain=p.f.yen+bonus;
+    stats.yen+=gain; stats.eaten++; stats.combo++;
+    stats.maxCombo=Math.max(stats.maxCombo,stats.combo);
+    pop("+¥"+gain,"good",p.x); chomp();
+    p.el.classList.add("eaten"); p.el.classList.remove("active");
+    setTimeout(()=>removePlate(p),480);
+    activeId=null; blip(880,0.08,0.12);
+  }
+  function missPlate(p){
+    if(p.state!=="pending") return;
+    p.state="missed"; stats.missed++; stats.combo=0;
+    pop("食べ損ね","bad",0);
+    p.el.classList.add("missed");
+    setTimeout(()=>removePlate(p),480);
+    activeId=null; buzz();
+  }
+  function removePlate(p){
+    const i=plates.indexOf(p); if(i>=0) plates.splice(i,1);
+    if(p.el && p.el.parentNode) p.el.parentNode.removeChild(p.el);
+  }
+  function pop(text,kind,x){
+    const el=document.createElement("div"); el.className="pop "+kind; el.textContent=text;
+    el.style.left=Math.max(14,Math.min(x,laneW-90))+"px";
+    popLayer.appendChild(el); setTimeout(()=>el.remove(),720);
+  }
+  function chomp(){ mouthEl.classList.remove("chomp"); void mouthEl.offsetWidth; mouthEl.classList.add("chomp"); }
+
+  // ---------- HUD ----------
+  function updateHud(){
+    $("timeNum").textContent=Math.ceil(timeLeftMs/1000);
+    $("yen").textContent=stats.yen;
+    $("eaten").textContent=stats.eaten;
+    $("combo").textContent=stats.combo;
+    $("timebar").style.width=(timeLeftMs/(DIFF[diff].time*1000)*100)+"%";
+  }
+
+  // ---------- 音 ----------
+  let actx=null;
+  function audio(){ if(!actx){ try{ actx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } return actx; }
+  function blip(freq,dur,vol){
+    if(!soundOn) return; const a=audio(); if(!a) return;
+    const o=a.createOscillator(),g=a.createGain();
+    o.type="sine"; o.frequency.value=freq; g.gain.value=vol;
+    o.connect(g); g.connect(a.destination); const t=a.currentTime;
+    o.start(t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.stop(t+dur+0.02);
+  }
+  function buzz(){
+    if(!soundOn) return; const a=audio(); if(!a) return;
+    const o=a.createOscillator(),g=a.createGain();
+    o.type="square"; o.frequency.value=150; g.gain.value=0.05;
+    o.connect(g); g.connect(a.destination); const t=a.currentTime;
+    o.start(t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.12); o.stop(t+0.14);
+  }
+
+  // ---------- おしながき ----------
+  function buildMenu(){
+    if(menuBuilt) return;
+    const list=$("menuList");
+    $("menuCount").textContent=FORMULAS.length;
+    for(const tag of TAG_ORDER){
+      const items=FORMULAS.filter(f=>f.tag===tag);
+      if(items.length===0) continue;
+      const g=document.createElement("div"); g.className="menu-group";
+      const h=document.createElement("h3");
+      h.innerHTML='<span>'+TAG_JP[tag]+'</span><span class="cnt">'+items.length+'品</span>';
+      g.appendChild(h);
+      for(const f of items){
+        const row=document.createElement("div"); row.className="mrow";
+        const mf=document.createElement("div"); mf.className="mformula";
+        renderMath(mf, f.latex, false);
+        const info=document.createElement("div"); info.className="minfo";
+        const nm=document.createElement("div"); nm.className="mname"; nm.textContent=f.name;
+        const sc=document.createElement("div"); sc.className="msrc"; sc.textContent=f.latex;
+        info.appendChild(nm); info.appendChild(sc);
+        row.appendChild(mf); row.appendChild(info);
+        g.appendChild(row);
+      }
+      list.appendChild(g);
+    }
+    menuBuilt=true;
+  }
+
+  // ---------- 開始 / 終了 ----------
+  function startGame(){
+    show("game"); measure();
+    plates.forEach(p=>{ if(p.el.parentNode) p.el.parentNode.removeChild(p.el); });
+    plates=[]; plateId=0; activeId=null; spanEls=[];
+    stats={eaten:0,missed:0,correct:0,wrong:0,yen:0,combo:0,maxCombo:0};
+    buildQueue();
+    timeLeftMs=DIFF[diff].time*1000; spawnAccum=0;
+    spawnPlate(laneW*0.7);
+    updateHud();
+    if(soundOn){ const a=audio(); if(a&&a.state==="suspended") a.resume(); }
+    lastTs=performance.now(); cancelAnimationFrame(rafId); rafId=requestAnimationFrame(loop);
+  }
+  function endGame(){
+    cancelAnimationFrame(rafId); show("result");
+    const price=DIFF[diff].price, net=stats.yen-price;
+    const acc=(stats.correct+stats.wrong)>0?Math.round(stats.correct/(stats.correct+stats.wrong)*100):0;
+    $("rEaten").textContent=stats.eaten; $("rMiss").textContent=stats.missed;
+    $("rAcc").textContent=acc; $("rCombo").textContent=stats.maxCombo; $("rPrice").textContent=price;
+    const netEl=$("rNet");
+    netEl.textContent=(net>=0?"+¥"+net:"−¥"+Math.abs(net));
+    netEl.classList.toggle("win",net>=0); netEl.classList.toggle("lose",net<0);
+    const v=$("verdict"), rank=$("rankTitle");
+    if(net>=price*0.5){ rank.textContent="大将も大満足！"; v.textContent="数式マスター — 余裕で元を取りました。"; v.className="verdict win"; }
+    else if(net>=0){ rank.textContent="元は取った！"; v.textContent="ごちそうさま。きっちり回収。"; v.className="verdict win"; }
+    else if(net>=-price*0.4){ rank.textContent="あと一皿…！"; v.textContent="おしい。もう少しで元が取れました。"; v.className="verdict lose"; }
+    else{ rank.textContent="修行が足りぬ…"; v.textContent="お勘定が苦しい。精進あれ。"; v.className="verdict lose"; }
+  }
+  function quitGame(){
+    cancelAnimationFrame(rafId);
+    plates.forEach(p=>{ if(p.el.parentNode) p.el.parentNode.removeChild(p.el); });
+    plates=[]; activeId=null; show("title");
+  }
+
+  // ---------- イベント ----------
+  $("diffChoices").addEventListener("click", e=>{
+    const b=e.target.closest(".choice"); if(!b) return;
+    diff=b.dataset.diff;
+    document.querySelectorAll(".choice").forEach(c=>c.classList.toggle("sel",c===b));
+  });
+  $("startBtn").addEventListener("click", startGame);
+  $("againBtn").addEventListener("click", startGame);
+  $("titleBtn").addEventListener("click", ()=>show("title"));
+  $("quitBtn").addEventListener("click", quitGame);
+  $("menuBtn").addEventListener("click", ()=>{ buildMenu(); show("menu"); });
+  $("menuCloseBtn").addEventListener("click", ()=>show("title"));
+  $("soundBtn").addEventListener("click", e=>{
+    soundOn=!soundOn; e.currentTarget.textContent=soundOn?"🔈":"🔇";
+    if(soundOn){ const a=audio(); if(a&&a.state==="suspended") a.resume(); }
+  });
+  window.addEventListener("keydown", onKey, {passive:false});
+
+  // ---------- KaTeX 読み込み完了の保険（CDN が遅い場合に綺麗に描き直す） ----------
+  function onKatexReady(){
+    const a = getActive();
+    if(a && state==="game") renderMath(formulaEl, a.f.latex, true);
+    if(menuBuilt){ menuBuilt=false; $("menuList").innerHTML=""; buildMenu(); }
+  }
+  if(!window.katex){
+    const ks=document.querySelector('script[src*="katex"]');
+    if(ks) ks.addEventListener("load", onKatexReady);
+    let tries=0;
+    const iv=setInterval(()=>{
+      if(window.katex){ clearInterval(iv); onKatexReady(); }
+      else if(++tries>40) clearInterval(iv);
+    },150);
+  }
+  // KaTeX フォント確定後、表示中の皿の数式サイズを微調整（初回のズレ対策）
+  if(document.fonts && document.fonts.ready){
+    document.fonts.ready.then(()=>{
+      for(const p of plates){ const fit=p.el.querySelector(".fit"); if(fit) fitToWidth(fit,140); }
+    });
+  }
+
+})();
+</script>
+</body>
+</html>
